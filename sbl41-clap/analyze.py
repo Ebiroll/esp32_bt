@@ -1,29 +1,81 @@
-"""Summarize complete BTDM snapshots from a clap UART log."""
+"""Summarize BTDM snapshots and optionally compare QEMU monitor memory."""
+import argparse
+from collections import Counter
 import re
-import sys
 from pathlib import Path
+
+
+def rows(block, name, count, width, stride):
+    pattern = rf"^{name}\[(\d+)\] ((?:[0-9a-f]{{4}} ){{{width-1}}}[0-9a-f]{{4}})(?= |$)"
+    found = re.findall(pattern, block, re.M | re.I)
+    if [int(i) for i, _ in found] != list(range(0, count * stride, stride)):
+        return None
+    return b"".join(int(w, 16).to_bytes(2, "little")
+                    for _, line in found for w in line.split())
+
 
 def captures(text):
     for block in text.split("BTDM us=")[1:]:
         stamp = re.match(r"(\d+) BLEbase=(\d+) mask=([0-9a-f]+) beats=(\d+)", block)
-        rows = re.findall(r"^freq\[\d+\] ((?:[0-9a-f]{4} ){9}[0-9a-f]{4})", block, re.M)
-        tx = re.findall(r"^tx\[\d+\] ((?:[0-9a-f]{4} ){3}[0-9a-f]{4})", block, re.M)
-        if stamp and len(rows) == 4 and len(tx) == 16:
-            table = b''.join(int(w, 16).to_bytes(2, 'little') for row in rows for w in row.split())
-            yield int(stamp[1]), int(stamp[2]), int(stamp[4]), table, tuple(tx)
+        table = rows(block, "freq", 4, 10, 10)
+        tx = rows(block, "tx", 16, 4, 1)
+        if stamp and table and tx:
+            yield int(stamp[1]), int(stamp[2]), int(stamp[4]), table, tx, stamp[3]
 
-if __name__ == '__main__':
-    data = list(captures(Path(sys.argv[1]).read_text(errors='replace')))
+
+def monitor_dump(path):
+    memory = {}
+    for line in path.read_text(errors="replace").splitlines():
+        match = re.match(r"^(?:0x)?([0-9a-f]+):((?:\s+0x[0-9a-f]{8})+)", line, re.I)
+        if match:
+            start = int(match[1], 16)
+            for i, word in enumerate(match[2].split()):
+                memory[start + 4*i] = int(word, 16).to_bytes(4, "little")
+    try:
+        return b"".join(memory[base + 4*i] for base, n in
+                        [(0x3ffb0040, 20), (0x3ffb05ac, 32)] for i in range(n))
+    except KeyError as exc:
+        raise SystemExit(f"Missing QEMU word at {exc.args[0]:#x}") from exc
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("log", type=Path)
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--qemu", type=Path)
+    args = parser.parse_args()
+    data = list(captures(args.log.read_text(errors="replace")))
+    if args.limit is not None and not 1 <= args.limit <= len(data):
+        parser.error(f"Choose a limit from 1 to {len(data)} complete snapshots")
+    data = data[:args.limit]
     if not data:
-        sys.exit("No complete snapshots")
+        raise SystemExit("No complete snapshots")
     print(f"{len(data)} snapshots, {len({x[3] for x in data})} tables, "
           f"{len({x[4] for x in data})} descriptor sets")
+    print("Interrupt masks", dict(Counter(x[5] for x in data)))
     for table in dict.fromkeys(x[3] for x in data):
         print("Bytes in memory order", *table)
         print("Decimal 74 offsets", [i for i, v in enumerate(table) if v == 74])
-    for a,b in zip(data, data[1:]):
+    intervals = []
+    for a, b in zip(data, data[1:]):
         dt = (b[0] - a[0]) / 1e6
         if dt <= 0 or dt > 6 or b[2] < a[2]:
             continue
         ticks = (b[1] - a[1]) & 0x7ffffff
-        print(f"{dt:.3f}s  {ticks/dt:.1f} ticks/s  {60*(b[2]-a[2])/dt:.1f} BPM")
+        beats = b[2] - a[2]
+        intervals.append((dt, ticks, beats))
+        print(f"{dt:.3f}s  {ticks/dt:.1f} ticks/s  {60*beats/dt:.1f} BPM")
+    if intervals:
+        seconds, ticks, beats = map(sum, zip(*intervals))
+        print(f"{len(intervals)} intervals, {seconds:.6f}s, {ticks} ticks, "
+              f"{beats} beats, {ticks/seconds:.2f} ticks/s, {60*beats/seconds:.3f} BPM")
+    if args.qemu:
+        reference = monitor_dump(args.qemu)
+        matched = sum(x[3] + x[4] == reference for x in data)
+        print(f"QEMU matches {matched}/{len(data)} snapshots across {len(reference)} bytes")
+        if matched != len(data):
+            raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

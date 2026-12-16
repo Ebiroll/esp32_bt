@@ -1,0 +1,3 @@
+config SBL_SPEAKER_NAME
+    string "Exact Bluetooth Classic speaker name"
+    default "SBL 4.1 A1"

@@ -2,6 +2,8 @@
 
 cmake_minimum_required(VERSION 2.8)
 project (btle_all)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
 add_subdirectory(btle-tools)
 

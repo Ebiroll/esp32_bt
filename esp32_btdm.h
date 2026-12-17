@@ -2,6 +2,7 @@
 #define ESP32_BTDM_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #define BTDM_BASE_ADDR 0x3FF71000
 #define EM_BASE_ADDR   0x3FFB0000
@@ -9,9 +10,9 @@
 /* --- Exchange Memory Structures --- */
 
 struct em_buf_tx_desc {
-    uint16_t txptr;      // Pointer to the actual data buffer in EM
+    uint16_t txptr;      // Possible link (self-reference on Grey), not payload
     uint16_t txheader;   // BLE Packet Header (Type, Length)
-    uint16_t txdataptr;  // Data plane offset
+    uint16_t txdataptr;  // Payload offset relative to EM base
     uint16_t txdle;      // Data Length Extension control
 };
 
@@ -281,12 +282,33 @@ typedef struct {
 
 #define BTDM_PTR ((void*)(BTDM_BASE_ADDR))
 
-// Exchange Memory Pointers
-#define EM_EXCH_TABLE       ((uint16_t*)(EM_BASE_ADDR + 0x0000))
-#define EM_FREQ_TABLE       ((uint16_t*)(EM_BASE_ADDR + 0x0040))
-#define EM_CONTROL_STRUCT   ((uint8_t*)(EM_BASE_ADDR + 0x00B8))
-#define EM_TX_DESC_BASE     ((struct em_buf_tx_desc*)(EM_BASE_ADDR + 0x05AC))
-#define EM_RX_DESC_BASE     ((struct em_buf_tx_desc*)(EM_BASE_ADDR + 0x0934))
-#define EM_TX_DATA_BUF      ((uint8_t*)(EM_BASE_ADDR + 0x0B82))
+// Observed on original ESP32 Grey. These offsets are firmware/mode specific.
+#define EM_EXCH_TABLE ((uint16_t *)(EM_BASE_ADDR + 0x0000))
+#define EM_FREQ_TABLE ((const volatile uint8_t *)(EM_BASE_ADDR + 0x0040))
+#define EM_FREQ_BYTES 80u
+#define EM_CLASSIC_ENTRIES 79u
+#define EM_GREY_ADV_CS_OFFSET 0x03e0u
+#define EM_CLASSIC_PROBE_OFFSET 0x05acu /* historical sampling window only */
+
+struct grey_adv_prefix {
+    uint8_t unknown0[6];
+    uint8_t access_address[4];
+    uint8_t crc_init[3];
+    uint8_t unknown13[3];
+    uint8_t channel_word[4];
+    uint8_t unknown20[2];
+    uint16_t tx_desc_offset;
+};
+
+#if defined(__cplusplus)
+#define EM_ASSERT static_assert
+#else
+#define EM_ASSERT _Static_assert
+#endif
+EM_ASSERT(offsetof(struct grey_adv_prefix, channel_word) == 16, "channel offset");
+EM_ASSERT(offsetof(struct grey_adv_prefix, tx_desc_offset) == 22, "descriptor offset");
+EM_ASSERT(sizeof(struct em_buf_tx_desc) == 8, "descriptor size");
+EM_ASSERT(offsetof(struct em_buf_tx_desc, txdataptr) == 4, "payload offset");
+#undef EM_ASSERT
 
 #endif // ESP32_BTDM_H

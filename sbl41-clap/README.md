@@ -31,7 +31,7 @@ Capture UART0 at 115200 baud and run `python3 analyze.py live.log`.
 Every five seconds during streaming the main task copies 80 bytes from
 0x3ffb0040 and 16 candidate eight-byte records from 0x3ffb05ac. The four
 words per record follow the supplied txptr, txheader, txdataptr and txdle
-layout. Preview reads for the first eight records are limited to offsets
+layout. Current preview reads use the third word (txdataptr), a candidate for Classic. Historical logs used the first word. Reads for the first eight records are limited to offsets
 0x0b82 through 0x1fff including the three preview bytes. The critical
 section limits CPU preemption but cannot stop radio updates. All printing
 takes place after leaving it. The time fields are ESP timer microseconds

@@ -179,7 +179,8 @@ typedef struct {
 const uint8_t BTLE_HEADER_LEN = 10;
 
 // http://www.whiterocker.com/bt/LINKTYPE_BLUETOOTH_LE_LL_WITH_PHDR.html
-// num_demod_byte -- LE packet: header + data
+uint64_t get_freq_by_channel_number(int channel_number);
+// packet_len includes the dewhitened header, payload and received CRC.
 // rssi_dbm: pass INT_MIN to signal "unknown" (writes -127 per the spec)
 void write_packet_to_file(FILE *fh, int packet_len, uint8_t *packet, uint8_t channel, uint32_t access_addr, int rssi_dbm){
    // flags: 0x0001 indicates the LE Packet is de-whitened
@@ -200,7 +201,10 @@ void write_packet_to_file(FILE *fh, int packet_len, uint8_t *packet, uint8_t cha
        else if (rssi_dbm < -126) sig_power = -126;
        else sig_power = (int8_t)rssi_dbm;
    }
-   uint8_t header_btle[10] = {channel, (uint8_t)sig_power, 0, 0, 0, 0, 0, 0, 1, 0};
+   // LINKTYPE_BLUETOOTH_LE_LL_WITH_PHDR numbers RF channels from 2402 MHz.
+   uint8_t rf = (get_freq_by_channel_number(channel) - 2402000000ull) / 2000000ull;
+   uint8_t header_btle[10] = {rf, (uint8_t)sig_power, 0, 0, 0, 0, 0, 0,
+                              rssi_dbm == INT_MIN ? 1 : 3, 0};
    fwrite(header_btle, 1, 10, fh);
    fwrite(&access_addr, 1, 4, fh);
    fwrite(packet, 1, packet_len, fh);
@@ -2384,7 +2388,7 @@ void receiver(IQ_TYPE *rxp_in, int buf_len, int channel_number, uint32_t access_
 
     // -------- packet survived filters: write/print/emit --------
     if (filename_pcap != NULL)
-      write_packet_to_file(fh_pcap_store, payload_len+2, tmp_byte, channel_number, access_addr, rssi_dbm);
+      write_packet_to_file(fh_pcap_store, payload_len+2+3, tmp_byte, channel_number, access_addr, rssi_dbm);
 
     if (!quiet_text_flag) {
       printf("%07dus Pkt%03d Ch%d AA:%08x ", time_diff, pkt_count, channel_number, access_addr);

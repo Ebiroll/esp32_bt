@@ -125,10 +125,12 @@ static void capture(void)
     portENTER_CRITICAL(&mux);
     uint32_t base = r->BLEBASETIMECNT.BASETIMECNT;
     uint32_t mask = r->BTINTCNTL;
-    memcpy(freq, EM_FREQ_TABLE, sizeof(freq));
-    memcpy(tx, EM_TX_DESC_BASE, sizeof(tx));
+    /* Preserve the legacy little-endian word log format for analyze.py. */
+    for (unsigned i = 0; i < EM_FREQ_BYTES; ++i)
+        ((uint8_t *)freq)[i] = EM_FREQ_TABLE[i];
+    memcpy(tx, (const void *)(EM_BASE_ADDR + EM_CLASSIC_PROBE_OFFSET), sizeof(tx));
     for (int i = 0; i < 8; ++i) {
-        unsigned off = tx[i].txptr;
+        unsigned off = tx[i].txdataptr; /* candidate only for Classic */
         if (off >= 0x0b82 && off <= 0x2000 - sizeof(preview[i])) {
             memcpy(preview[i], (const void *)(EM_BASE_ADDR + off), sizeof(preview[i]));
             valid[i] = true;

@@ -1,3 +1,29 @@
+## M5Stack Grey single-channel test
+
+Build the original ESP32 Grey target from this directory with
+`pio run -e m5-grey-ch37`. The legacy environment named
+`m5stack-core-esp32` still builds the Pocket32 example below.
+The Grey profile uses DIO at 40 MHz and a 4 MiB layout. It uses no
+screen or buttons. Disconnect the TTGO before uploading. Select the Grey
+explicitly by its serial ID.
+
+```sh
+pio run -e m5-grey-ch37 -t upload --upload-port /dev/serial/by-id/REPLACE_WITH_GREY
+```
+
+At 115200 baud check for `Advertising start complete status=0`.
+The GAP callback requests non-connectable, non-scannable legacy
+advertising only after the raw payload is accepted. The advertising
+channel map is 0x01, channel 37 at 2402 MHz. The nominal interval
+is 100 ms plus the controller's random advertising delay. The
+manufacturer payload uses UUID 87b99b2c-90fd-11e9-bc42-526af7764f64,
+major 1 and minor 37. The reference power byte is uncalibrated.
+
+To confirm RF behavior, compare the same UUID and major/minor on 2402,
+2426 and 2480 MHz using a separate receiver. Only 2402 MHz should carry
+this beacon. The T-Display waterfall measures energy and cannot identify
+the UUID. A controller success status alone does not verify RF output.
+
 
 ## This example shows how to use the esp32 to send iBeacon packets.
 
@@ -127,3 +153,5 @@ deactivate
 
 
 
+
+[Grey RAM probe and verified packet layout](ram/README.md)

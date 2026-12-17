@@ -1,0 +1,13 @@
+step,name,map,rx_channel,header,data_offset,bytes,valid_exact
+00-1,Grey-A74,1,37,0x1302,0xb70,13,2
+01-B,Grey-B29,1,37,0x1302,0xb70,13,5
+02-C,Grey-C53-Long,1,37,0x1802,0xb70,18,3
+03-A,Grey-A74,1,37,0x1302,0xb70,13,3
+04-2,Grey-A74,2,38,0x1302,0xb70,13,27
+05-4,Grey-A74,4,39,0x1302,0xb70,13,27
+06-7,Grey-A74,7,37,0x1302,0xb70,13,4
+07-1,Grey-A74,1,,0x1302,0xb70,13,
+08-2,Grey-A74,2,,0x1302,0xb70,13,
+09-4,Grey-A74,4,,0x1302,0xb70,13,
+10-7,Grey-A74,7,,0x1302,0xb70,13,
+11-1,Grey-A74,1,,0x1302,0xb70,13,

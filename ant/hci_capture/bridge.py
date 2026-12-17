@@ -10,6 +10,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("port")
 parser.add_argument("output", help="new .pcap file or - for stdout")
 parser.add_argument("--seconds", type=float, default=0)
+parser.add_argument("--speaker", action="store_true", help="show endpoint counters and status on stderr")
 args = parser.parse_args()
 os.umask(0o077)
 s = serial.Serial(None, 115200, timeout=.5, exclusive=True)
@@ -26,6 +27,8 @@ start = time.monotonic()
 try:
     while not args.seconds or time.monotonic()-start < args.seconds:
         line = s.readline().strip()
+        if args.speaker and (line.startswith((b"OBS ", b"FREQ ", b"FIRST_", b"W (", b"E (")) or b"speaker: " in line):
+            print(line.decode(errors="replace"), file=sys.stderr, flush=True)
         if line.startswith((b"drops", b"error")):
             print(line.decode(errors="replace"), file=sys.stderr)
         if not line.startswith((b"H4 T ", b"H4 R ")):

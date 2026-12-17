@@ -1,5 +1,7 @@
 # ESP32 Bluetooth experiments
 
+[The ESP32 frequency table that never changed](docs/esp32-frequency-table.md) covers the QEMU timer fix and the [M5 Grey channel experiment](i_beacon/experiment/).
+
 [ESP32 SDR Handheld Scanner with LCD](https://github.com/doctormord/ESP32-SDR-Handheld-scanner-with-LCD)
 runs on the TTGO T-Display. Its waterfall shows 2.4 GHz activity including
 Wi-Fi. For uninterrupted display updates, leave the serial spectrum polling

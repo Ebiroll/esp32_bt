@@ -43,7 +43,7 @@ wireshark trial.pcap
 
 Connect to Grey Lab Speaker, play for ten seconds, disconnect and reconnect. The phone must select the Grey as its media output. The observer sees the Grey's own controller events. It cannot observe an unrelated phone-to-speaker link.
 
-The example links a wrapper around ESP-IDF 5.5.3's VHCI callback registration. Each incoming packet is forwarded to Bluedroid. The observer counts incoming ACL packets and their payload bytes across handles. It does not retain ACL contents or link keys. A separate bounded queue exports only Disconnection Complete (05), Authentication Complete (06), Encryption Change (08) and single-handle Number Of Completed Packets (13), all in hex. In Wireshark use `bthci_evt.code != 0x13` to hide the frequent completion events. Those events report host flow control. They do not identify a TX descriptor bit or prove that a particular RF packet was acknowledged.
+The example links a wrapper around ESP-IDF 5.5.3's VHCI callback registration. Each incoming packet is forwarded to Bluedroid. The observer counts incoming ACL packets and their payload bytes across handles. It does not retain ACL contents or link keys. A separate bounded queue exports only Disconnection Complete (05), Authentication Complete (06), Encryption Change (08) single-handle Number Of Completed Packets (13) and Mode Change (14), all in hex. In Wireshark use `bthci_evt.code != 0x13` to hide the frequent completion events. Those events report host flow control. They do not identify a TX descriptor bit or prove that a particular RF packet was acknowledged.
 
 OBS contains cumulative event, ACL and PCM counts. A rising ACL count can be signaling alone. A rising PCM count confirms audio reached the decoder output. Drops counts missed status exports, not radio losses. FREQ prints the first 80-byte sample and any observed differences during polling at about 100 ms. Short-lived changes between samples can be missed. This window is distinct from the per-connection adaptive channel map.
 
@@ -58,3 +58,22 @@ After 0x80 timed out, a new connection using 0x81 reached A2DP connected, negoti
 ### Timing the start of reception
 
 With the speaker observer enabled, FIRST_ACL marks the first nonempty inbound HCI ACL packet per handle, including signaling. FIRST_PCM marks the first nonempty decoder callback after each audio start event. The callbacks save the tick before the reporting task prints it. Divide tick by hz for seconds on the Grey RTOS time base. At 100 Hz the resolution is 10 ms. These are endpoint observations and cannot timestamp over-the-air reception. No remote audio or keys are included in these markers.
+
+## Grey RX probe
+
+Use a fresh dual-core sdkconfig for this build. The second core samples four
+14-byte descriptors at exchange offset 0x2382 on the original ESP32 with IDF
+5.5.3. RX_EDGE records time in microseconds, slot, previous and current link
+words and raw words at +2 and +4. The sampler has blind intervals while it
+prints. DMA can change the fields between reads. No audio is saved.
+
+During playback and pause/resume we counted 1865 incoming ACL packets,
+1109843 ACL payload bytes and 4638720 decoded PCM bytes. Across 8035 observed
+transitions the first word toggled bit 15 while preserving its ring link.
+One example was 2390 to a390 and back. Polling cannot establish who wrote
+each edge or associate one pulse with one audio frame.
+
+Filter Wireshark on `bthci_evt.code == 0x14` for Mode Change. Check status
+zero and mode 2 (Sniff) or 0 (Active). In the serial log the idle link used
+800 slots (500 ms), then returned to Active 10 ms before playback. After
+pause it used 54 slots (33.75 ms). This is link power management.

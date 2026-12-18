@@ -174,9 +174,10 @@ static int observe_rx(uint8_t *p, uint16_t n)
         atomic_fetch_add_explicit(&acl_bytes, n - 5, memory_order_relaxed);
     } else if (n >= 3 && p[0] == 4 && n == 3 + p[2]) {
         atomic_fetch_add_explicit(&event_count, 1, memory_order_relaxed);
-        // Only disconnection, authentication, encryption and completed-packet events.
+        // Only disconnection, authentication, encryption, mode and completion events.
         if ((p[1] == 5 && n == 7) || (p[1] == 6 && n == 6) ||
-            (p[1] == 8 && n == 7) || (p[1] == 0x13 && n == 8 && p[3] == 1)) {
+            (p[1] == 8 && n == 7) || (p[1] == 0x14 && n == 9) ||
+            (p[1] == 0x13 && n == 8 && p[3] == 1)) {
             status_event_t e = {.size = n};
             memcpy(e.data, p, n);
             if (!xQueueSend(reports, &e, 0))

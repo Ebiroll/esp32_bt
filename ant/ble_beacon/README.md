@@ -20,3 +20,20 @@ Use `beacon_send_raw_mhz(ad, sizeof(ad), 2426, 160)` to repeat raw AD fields at 
 Send F for an 80-byte read-only sample at 0x3ffb0040. In the ESP-IDF 5.5.3 beacon ELF inspect `xtensa-esp32-elf-objdump -d --disassemble=r_rf_rw_init build/ble_beacon.elf`. Two loops generate 40 evens and 40 odds. The em_wr call copies 80 bytes at offset 64. The final 0x4f is generated even though the Classic basic index is modulo 79. No use of the last byte for tuning has been established.
 
 In four separate four-second HackRF captures, Grey-A74 matched 8 times on 37, 7 on 38, 10 on 39 and zero on 39 with advertising stopped. All eight before/after samples matched. These are receiver counts, not transmission rates.
+
+## Lab address verification
+
+After READY, send uppercase L to stop and configure a static random address
+through LE Set Random Address. Send 1 to advertise on channel 37, 0 to stop.
+Use one lab beacon at a time. Reset returns to the default address.
+
+The original ESP32 controller updated BLEBDADDRL to 7b5291c4 when advertising
+started. The Grey and single-core QEMU build agreed. HackRF at 2402 MHz
+decoded 8, 0 and 10 exact CRC-valid matches in three four-second windows
+(on, stopped, restarted). The decoded ADV_NONCONN_IND had TxAdd 1 and
+19 payload bytes, with the six address bytes in little-endian order.
+
+    c4 91 52 7b 3a d6  02 01 04  09 09 47 72 65 79 2d 41 37 34
+
+This experiment uses no connection or pairing. The IDF controller owns
+the address registers. The application reads the low word for diagnostics.

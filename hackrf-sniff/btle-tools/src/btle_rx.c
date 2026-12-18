@@ -112,6 +112,7 @@ const int PCAP_HDR_TCPDUMP_LEN = 24;
 //const char* PCAP_FILE_NAME = "btle_store.pcap";
 char* filename_pcap = NULL;
 FILE *fh_pcap_store;
+static uint64_t tuned_hz;
 
 // --------- v2 extension flags / state (filled by parse_commandline) ---------
 int json_flag = 0;
@@ -202,7 +203,12 @@ void write_packet_to_file(FILE *fh, int packet_len, uint8_t *packet, uint8_t cha
        else sig_power = (int8_t)rssi_dbm;
    }
    // LINKTYPE_BLUETOOTH_LE_LL_WITH_PHDR numbers RF channels from 2402 MHz.
-   uint8_t rf = (get_freq_by_channel_number(channel) - 2402000000ull) / 2000000ull;
+   // -c selects whitening, while -f can independently override the tuner.
+   uint64_t hz = tuned_hz ? tuned_hz : get_freq_by_channel_number(channel);
+   uint8_t rf = 0xff; // No BLE RF index for off-grid tuning.
+   if (hz >= 2402000000ull && hz <= 2480000000ull &&
+       (hz - 2402000000ull) % 2000000ull == 0)
+       rf = (hz - 2402000000ull) / 2000000ull;
    uint8_t header_btle[10] = {rf, (uint8_t)sig_power, 0, 0, 0, 0, 0, 0,
                               rssi_dbm == INT_MIN ? 1 : 3, 0};
    fwrite(header_btle, 1, 10, fh);
@@ -338,6 +344,7 @@ int board_set_freq(struct bladerf *dev, uint64_t freq_hz) {
       bladerf_close(dev);
       return EXIT_FAILURE;
   }
+  tuned_hz = freq_hz;
   return(0);
 }
 
@@ -571,6 +578,7 @@ int board_set_freq(void *device, uint64_t freq_hz) {
     printf("board_set_freq: hackrf_set_freq() failed: %s (%d)\n", hackrf_error_name(result), result);
     return(-1);
   }
+  tuned_hz = freq_hz;
   return(HACKRF_SUCCESS);
 }
 
@@ -736,7 +744,7 @@ static void print_usage() {
   printf("    -r --raw\n");
   printf("      Raw mode. After access addr is detected, print out following raw 42 bytes (without descrambling, parsing)\n");
   printf("    -f --freq_hz\n");
-  printf("      This frequency (Hz) will override channel setting (In case someone want to work on freq other than BTLE. More general purpose)\n");
+  printf("      Override RF tuning in Hz. Channel (-c) still selects the whitening sequence.\n");
   printf("    -m --access_mask\n");
   printf("      If a bit is 1 in this mask, corresponding bit in access address will be taken into packet existing decision (In case someone want a shorter/sparser unique word to do packet detection. More general purpose)\n");
   printf("    -o --hop\n");
@@ -2586,6 +2594,7 @@ int main(int argc, char** argv) {
 
   if (freq_hz == 123)
     freq_hz = get_freq_by_channel_number(chan);
+  tuned_hz = freq_hz;
 
   uint32_to_bit_array(access_addr_mask, access_bit_mask);
 

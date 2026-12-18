@@ -4,7 +4,7 @@
 
 static const char *TAG = "beacon";
 static QueueHandle_t replies;
-static bool ready, active;
+static bool ready, active, lab_address;
 typedef struct {
     uint16_t opcode;
     uint8_t status;
@@ -61,6 +61,16 @@ esp_err_t beacon_init(void)
     return ESP_OK;
 }
 
+esp_err_t beacon_set_lab_addr(void)
+{
+    // LE Set Random Address, static random D6:3A:7B:52:91:C4, HCI byte order.
+    static const uint8_t addr[] = {0xc4, 0x91, 0x52, 0x7b, 0x3a, 0xd6};
+    if (!ready || active) return ESP_ERR_INVALID_STATE;
+    ESP_RETURN_ON_ERROR(command(0x2005, addr, sizeof(addr)), TAG, "lab address");
+    lab_address = true;
+    return ESP_OK;
+}
+
 esp_err_t beacon_stop(void)
 {
     if (!ready) return ESP_ERR_INVALID_STATE;
@@ -76,9 +86,9 @@ esp_err_t beacon_start(const uint8_t *data, size_t len, uint8_t map, uint16_t in
     if (!data || !len || len > 31 || !map || map > 7 ||
         interval < 160 || interval > 0x4000) return ESP_ERR_INVALID_ARG;
     ESP_RETURN_ON_ERROR(beacon_stop(), TAG, "disable before changing data");
-    // Equal min/max, ADV_NONCONN_IND, public address, no peer filter.
+    // Equal min/max, ADV_NONCONN_IND, public or lab address, no peer filter.
     uint8_t params[15] = {interval & 255, interval >> 8, interval & 255, interval >> 8,
-                          3, [13] = map};
+                          3, lab_address, [13] = map};
     uint8_t ad[32] = {len};
     memcpy(ad + 1, data, len);
     uint8_t enable = 1;

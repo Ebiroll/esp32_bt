@@ -23,7 +23,7 @@ with prefix.with_suffix(".pcap").open("rb") as f:
         if len(data) != size or data[:5] != bytes.fromhex("0000000104") or data[6] != size - 7:
             raise ValueError("Invalid inbound event")
         code = data[5]
-        if code in (5, 6, 8) and size >= 10:
+        if code in (5, 6, 8, 0x14) and size >= 10:
             handle = int.from_bytes(data[8:10], "little")
             events[(handle, code, data[7], data[10:].hex())] += 1
         elif code == 0x13 and size == 12 and data[7] == 1:

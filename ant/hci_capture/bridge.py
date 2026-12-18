@@ -27,7 +27,7 @@ start = time.monotonic()
 try:
     while not args.seconds or time.monotonic()-start < args.seconds:
         line = s.readline().strip()
-        if args.speaker and (line.startswith((b"OBS ", b"FREQ ", b"FIRST_", b"W (", b"E (")) or b"speaker: " in line):
+        if args.speaker and (line.startswith((b"OBS ", b"FREQ ", b"FIRST_", b"RX_", b"W (", b"E (")) or b"speaker: " in line):
             print(line.decode(errors="replace"), file=sys.stderr, flush=True)
         if line.startswith((b"drops", b"error")):
             print(line.decode(errors="replace"), file=sys.stderr)

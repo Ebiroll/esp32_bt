@@ -12,3 +12,6 @@ esp_err_t beacon_stop(void);
 
 // Start repeating raw legacy advertising data on one primary channel.
 esp_err_t beacon_send_raw_mhz(const uint8_t *ad, size_t len, unsigned mhz, uint16_t interval);
+
+// After init while stopped. Fixed lab address for one test beacon only.
+esp_err_t beacon_set_lab_addr(void);

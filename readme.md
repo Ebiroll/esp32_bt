@@ -9,6 +9,22 @@ tool stopped. Use the separate [M5Stack Grey beacon](i_beacon/readme.md)
 for a fixed channel 37 signal and the [BTLE host tools](hackrf-sniff/UPSTREAM.md)
 for receiver experiments.
 
+# Classic pairing in Wireshark
+
+[hackrf-sniff/CLASSIC.md](hackrf-sniff/CLASSIC.md) decodes a fixed-channel
+HackRF recording of a classic link (headers, plus CRC-verified plaintext
+LMP and L2CAP payloads), merges the peripheral's HCI events and labels the
+result with the `classic-link.lua` postdissector. Open a capture with
+
+```sh
+hackrf-sniff/view-classic.sh pairing-full.pcapng
+```
+
+or `wireshark -n -X lua_script:hackrf-sniff/classic-link.lua -r pairing-full.pcapng`.
+To load it in every session, copy `hackrf-sniff/classic-link.lua` to
+`~/.local/lib/wireshark/plugins/`. Filters: `classiclab.phase contains "SSP"`,
+`btlmp`, `bthci_evt`.
+
 # Sub directories
 
 ```

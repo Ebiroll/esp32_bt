@@ -174,10 +174,13 @@ static int observe_rx(uint8_t *p, uint16_t n)
         atomic_fetch_add_explicit(&acl_bytes, n - 5, memory_order_relaxed);
     } else if (n >= 3 && p[0] == 4 && n == 3 + p[2]) {
         atomic_fetch_add_explicit(&event_count, 1, memory_order_relaxed);
-        // Only disconnection, authentication, encryption, mode and completion events.
-        if ((p[1] == 5 && n == 7) || (p[1] == 6 && n == 6) ||
-            (p[1] == 8 && n == 7) || (p[1] == 0x14 && n == 9) ||
-            (p[1] == 0x13 && n == 8 && p[3] == 1)) {
+        // Connection, pairing and security metadata only. Never log keys.
+        static const uint8_t sizes[256] = {
+            [0x03]=14, [0x04]=13, [0x05]=7, [0x06]=6, [0x08]=7,
+            [0x12]=11, [0x14]=9, [0x16]=9, [0x17]=9,
+            [0x31]=9, [0x32]=12, [0x33]=13, [0x36]=10,
+        };
+        if (sizes[p[1]] == n || (p[1] == 0x13 && n == 8 && p[3] == 1)) {
             status_event_t e = {.size = n};
             memcpy(e.data, p, n);
             if (!xQueueSend(reports, &e, 0))

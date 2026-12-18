@@ -57,6 +57,33 @@ That last pair of numbers is my favorite result from the waterfall. With this de
 
 ## One address, four channel maps
 
+Table
+
+  Ix | Mod | Freq |
+| --- | --- | --- |
+| 0 | 0 | 2402 MHz |
+| 37 | 74 | 2476 MHz |
+| 39 | 78 | 2480 MHz |
+| 40 | 1 | 2403 MHz |
+| 78 | 77 | 2479 MHz |
+| 79 | 79 | Outside the basic index range |
+
+
+| Transmitter | HackRF tuned to | Exact matches |
+| --- | --- | --- |
+| BLE 37 | 2402 MHz | 8 |
+| BLE 38 | 2426 MHz | 7 |
+| BLE 39 | 2480 MHz | 10 |
+| Stopped | 2480 MHz | 0 |
+
+
+Map	37 · 2402 MHz	38 · 2426 MHz	39 · 2480 MHz
+0x01	30	0	0
+0x02	0	33	0
+0x04	0	0	31
+0x07	31	34	30
+
+
 I left the scanner on the TTGO and moved the beacon to an M5Stack Grey. I used a non-connectable BLE advertisement carrying a known iBeacon-format payload. I kept its public address, UUID, major and minor constant.
 
 The important line for the first run was just this.
